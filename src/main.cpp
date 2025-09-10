@@ -274,8 +274,10 @@ void connectToWiFi() { // This function connects the ESP32 to the local wifi net
   String password = preferences.getString("password", "");
 
   WiFi.begin(ssid.c_str(), password.c_str());
-  while (WiFi.status() != WL_CONNECTED) {
-    vTaskDelay(pdMS_TO_TICKS(1000));
+  vTaskDelay(pdMS_TO_TICKS(10000)); // Give 10 seconds to connect
+  while(WiFi.status() != WL_CONNECTED) { // Check to see if the Wifi connected to the network
+    WiFi.reconnect();
+    vTaskDelay(pdMS_TO_TICKS(20000)); // If it doesn't connect, we'll just keep trying every 20 seconds. 
     Serial.println("Connecting to WiFi...");
   }
   Serial.println("Connected to WiFi");
@@ -312,11 +314,16 @@ void taskRunManualFeed(void *parameter) { // This task cycles the latching relay
 
 void wifiMonitorTask(void *parameter){ // This task blinks the on board blue LED as a heartbeat (runs on core 0)
   while(true) {
-    if (WiFi.status() != WL_CONNECTED) {
-      ums3.setPixelBrightness(255);
-      connectToWiFi();
+    if (WiFi.status() != WL_CONNECTED) { // No longer connected to the Wifi network
+      ums3.setPixelBrightness(255); // Turn on the RGB LED
+      WiFi.reconnect(); // Attempt to reconnect
+      vTaskDelay(pdMS_TO_TICKS(10000)); // Wait to see if reconnect is successful, if not another 10 second wait then back into this if statement
+      //connectToWiFi();
     }
-    vTaskDelay(pdMS_TO_TICKS(10000));
+    else {
+      ums3.setPixelBrightness(0); // Wifi is connected, just keep resetting the RGB LED to 0 brightness. This is probably a bad idea for any future use of the RGB LED.
+    }
+    vTaskDelay(pdMS_TO_TICKS(10000)); // Wait 10 seconds, then check again to see if the Wifi is still connected
   }
 }
 
